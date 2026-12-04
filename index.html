@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مكتب الصرافة - شام كاش و USDT</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #111; color: #fff; padding: 20px; }
+  .box { max-width: 440px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 12px; }
+  input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: none; font-size: 15px; box-sizing: border-box; }
+  button { background: #16a34a; color: #fff; font-weight: bold; cursor: pointer; }
+  .info { background: #2a2a2a; padding: 12px; border-radius: 8px; word-break: break-all; margin: 10px 0; line-height: 1.6; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>خدمات شام كاش و USDT</h2>
+
+  <label>اختر الخدمة:</label>
+  <select id="service" onchange="updateUI()">
+    <option value="buy_usdt">شراء USDT (الدفع عبر شام كاش)</option>
+    <option value="sell_usdt">بيع USDT (الاستلام عبر شام كاش)</option>
+    <option value="syp_to_usd">تحويل ليرة سورية إلى دولار (شام كاش)</option>
+    <option value="usd_to_syp">تحويل دولار إلى ليرة سورية (شام كاش)</option>
+  </select>
+
+  <label id="amtLabel">الكمية (USDT):</label>
+  <input type="number" id="amount" value="100" min="1" step="any" oninput="calc()">
+
+  <label id="rateLabel">السعر / الصرف:</label>
+  <input type="number" id="rate" value="1.02" min="0.01" step="any" oninput="calc()">
+
+  <div class="info">
+    <div><b>النتيجة / المقابل:</b> <span id="result">102.00 $</span></div>
+    <hr style="border-color:#444">
+    <div id="myAddressBox"></div>
+  </div>
+
+  <div id="netGroup">
+    <label>الشبكة:</label>
+    <select id="net" onchange="updateUI()">
+      <option value="TRC20">TRC20</option>
+      <option value="BEP20">BEP20</option>
+    </select>
+  </div>
+
+  <label id="clientDestLabel">عنوان استلام العميل:</label>
+  <input type="text" id="clientDest" required placeholder="أدخل العنوان أو الحساب">
+
+  <label>رقم العملية / ملاحظة الدفع:</label>
+  <input type="text" id="txNote" required placeholder="أدخل رقم الحوالة أو ملاحظتك">
+
+  <button onclick="sendOrder()">إرسال الطلب</button>
+  <p id="status"></p>
+</div>
+
+<script>
+const BOT_TOKEN = "9094217404:AAEXxd4E_IqzdAIfQOvC3ZBtrTxhJh71KG8";
+const CHAT_ID = "8420130136";
+
+const SHAMCASH_ACC = "6a652c5d4786bcc452b5dd4fa54e03ef";
+const WALLET_TRC20 = "TQKKGjNJqskAHKQys9NVLvHJcTfpVdWLBv";
+const WALLET_BEP20 = "0x0f838bb87d06e3e00973dc2a9c54e497aa3a0ae8";
+
+function updateUI() {
+  const srv = document.getElementById("service").value;
+  const net = document.getElementById("net").value;
+  const netGroup = document.getElementById("netGroup");
+  const amtLabel = document.getElementById("amtLabel");
+  const rateLabel = document.getElementById("rateLabel");
+  const rateInput = document.getElementById("rate");
+  const destLabel = document.getElementById("clientDestLabel");
+  const box = document.getElementById("myAddressBox");
+
+  if (srv === "buy_usdt") {
+    netGroup.classList.remove("hidden");
+    amtLabel.innerText = "الكمية المطلوبة (USDT):";
+    rateLabel.innerText = "سعر الوحدة بالدولار ($):";
+    if (!rateInput.dataset.set) { rateInput.value = "1.02"; rateInput.dataset.set = "1"; }
+    destLabel.innerText = "عنوان محفظة العميل لاستلام USDT (" + net + "):";
+    box.innerHTML = "<b>حوّل المبلغ إلى حساب شام كاش:</b><br>" + SHAMCASH_ACC;
+  } else if (srv === "sell_usdt") {
+    netGroup.classList.remove("hidden");
+    amtLabel.innerText = "الكمية المراد بيعها (USDT):";
+    rateLabel.innerText = "سعر الشراء بالدولار ($):";
+    rateInput.value = "0.99";
+    destLabel.innerText = "حساب العميل في شام كاش لاستلام المبلغ:";
+    const w = net === "TRC20" ? WALLET_TRC20 : WALLET_BEP20;
+    box.innerHTML = "<b>أرسل USDT على شبكة " + net + " إلى محفظتنا:</b><br>" + w;
+  } else if (srv === "syp_to_usd") {
+    netGroup.classList.add("hidden");
+    amtLabel.innerText = "المبلغ بالليرة السورية (SYP):";
+    rateLabel.innerText = "سعر الصرف (كم ليرة لكل 1$):";
+    rateInput.value = "15000";
+    destLabel.innerText = "حساب العميل في شام كاش لاستلام الدولار:";
+    box.innerHTML = "<b>حوّل الليرة السورية إلى حساب شام كاش:</b><br>" + SHAMCASH_ACC;
+  } else if (srv === "usd_to_syp") {
+    netGroup.classList.add("hidden");
+    amtLabel.innerText = "المبلغ بالدولار ($):";
+    rateLabel.innerText = "سعر الصرف (كم ليرة لكل 1$):";
+    rateInput.value = "14800";
+    destLabel.innerText = "حساب العميل في شام كاش لاستلام الليرة السورية:";
+    box.innerHTML = "<b>حوّل الدولار إلى حساب شام كاش:</b><br>" + SHAMCASH_ACC;
+  }
+  calc();
+}
+
+function calc() {
+  const srv = document.getElementById("service").value;
+  const amt = parseFloat(document.getElementById("amount").value) || 0;
+  const rate = parseFloat(document.getElementById("rate").value) || 0;
+  const resEl = document.getElementById("result");
+
+  if (srv === "buy_usdt" || srv === "sell_usdt") {
+    resEl.innerText = (amt * rate).toFixed(2) + " $";
+  } else if (srv === "syp_to_usd") {
+    resEl.innerText = (rate > 0 ? (amt / rate).toFixed(2) : "0.00") + " $";
+  } else if (srv === "usd_to_syp") {
+    resEl.innerText = Math.round(amt * rate).toLocaleString() + " ل.س";
+  }
+}
+
+async function sendOrder() {
+  const srvText = document.getElementById("service").selectedOptions[0].text;
+  const srv = document.getElementById("service").value;
+  const net = document.getElementById("net").value;
+  const amt = document.getElementById("amount").value;
+  const rate = document.getElementById("rate").value;
+  const result = document.getElementById("result").innerText;
+  const clientDest = document.getElementById("clientDest").value.trim();
+  const txNote = document.getElementById("txNote").value.trim();
+  const status = document.getElementById("status");
+
+  if (!clientDest || !txNote) {
+    status.innerText = "يرجى تعبئة جميع الحقول.";
+    return;
+  }
+
+  const netLine = (srv === "buy_usdt" || srv === "sell_usdt") ? `%0Aالشبكة: ${net}` : "";
+  const text = `طلب جديد: ${srvText}${netLine}%0Aالكمية/المبلغ: ${amt}%0Aالسعر: ${rate}%0Aالنتيجة: ${result}%0Aوجهة العميل: ${clientDest}%0Aملاحظة/عملية: ${txNote}`;
+  const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage?chat_id=${CHAT_ID}&text=${text}`;
+
+  try {
+    const res = await fetch(url);
+    if (res.ok) {
+      status.innerText = "تم إرسال طلبك بنجاح، سيتم تنفيذه بعد التحقق.";
+    } else {
+      status.innerText = "تعذر إرسال الطلب.";
+    }
+  } catch (e) {
+    status.innerText = "حدث خطأ أثناء الإرسال.";
+  }
+}
+
+updateUI();
+</script>
+</body>
+</html>
